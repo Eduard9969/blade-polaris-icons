@@ -12,16 +12,23 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        php: [8.0]
-        laravel: [^8.0]
+        php: [8.3]
+        laravel: [^13.0]
 
     name: PHP ${{ matrix.php }} - Laravel ${{ matrix.laravel }}
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v5
         with:
           ref: ${{ github.head_ref }}
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: dom, curl, libxml, mbstring, zip
+          coverage: none
 
       - name: Read DotEnv File
         uses: c-py/action-dotenv-to-setenv@v2
@@ -29,7 +36,7 @@ jobs:
           env-file: .env
 
       - name: Checkout dependent repo
-        uses: actions/checkout@v3
+        uses: actions/checkout@v5
         with:
           repository: ${{ env.REPOSITORY }}
           ref: ${{ env.BRANCH }}
@@ -45,15 +52,9 @@ jobs:
           echo 'LATEST_COMMIT<<EOF' >> $GITHUB_ENV
           cd ./dist && git log  --format="%H" -n 1 >> $GITHUB_ENV
           echo 'EOF' >> $GITHUB_ENV
-      - id: current-commit
-        name: Get current commit
-        uses: juliangruber/read-file-action@v1
-        with:
-          path: ./.commit
-
-      - name: Add versions to environment
+      - name: Get current commit
         run: |
-          echo "CURRENT_COMMIT=${{ steps.current-commit.outputs.content }}" >> $GITHUB_ENV
+          echo "CURRENT_COMMIT=$(tr -d '[:space:]' < ./.commit)" >> $GITHUB_ENV
       - name: Output versions
         run: |
           echo "Current commit: ${{ env.CURRENT_COMMIT }}"
@@ -71,7 +72,7 @@ jobs:
 
       - name: Create PR for latest version
         if: env.CURRENT_COMMIT != env.LATEST_COMMIT
-        uses: peter-evans/create-pull-request@v3
+        uses: peter-evans/create-pull-request@v7
         with:
           commit-message: "auto-update: update icons with the latest commit ${{ env.LATEST_COMMIT }}"
           committer: GitHub Action <noreply@github.com>
